@@ -1,5 +1,5 @@
 // Route-Weather.jp — 画面・入力・ネットワーク（ui / view / 取得層）
-import { RW } from './core.js?v=3.1.1'; // 版を付けて、公開直後に新しい app.js と古い core.js（HTTP キャッシュ）が混ざらないようにする
+import { RW } from './core.js?v=3.1.2'; // 版を付けて、公開直後に新しい app.js と古い core.js（HTTP キャッシュ）が混ざらないようにする
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -928,6 +928,7 @@ import { RW } from './core.js?v=3.1.1'; // 版を付けて、公開直後に新�
   }
   function scrollToRow(k) {
     if (!$('rowsWrap').open) return; // 区間表を閉じている間は動かさない（隠れた行の位置は 0 になる）。選んだ行へは開いたときに送る（v3.0.7）
+    if (!isWide() && state.sheet !== 'full') return; // スマホで下げた状態・半分のときは送らない（中身は先頭に固定。呼ばれてから実行までの間にシートを下げた場合も含む。v3.1.2）
     const body = $('sheetBody'), r = body.querySelector(`.row[data-k="${k}"]`); if (!r) return;
     let el = r; while (el.previousElementSibling && el.previousElementSibling.classList.contains('rnote')) el = el.previousElementSibling; // 直前の注記ごと見せる
     const th = $('rowsThead').offsetHeight;
@@ -1766,6 +1767,8 @@ import { RW } from './core.js?v=3.1.1'; // 版を付けて、公開直後に新�
     $('rowsTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !state.result) return; state.fromHere = b.dataset.here === '1'; state.active = null; state.open.clear(); renderRows(); renderStrip(); });
     $('rows').addEventListener('click', e => { const b = e.target.closest('.row'); if (b) selectRow(+b.dataset.k, { toggle: true, scroll: state.sheet === 'peek' && !isWide() }); });
     $('sheetBody').addEventListener('scroll', onRowsScroll, { passive: true });
+    // スマホの下げた状態・半分は中身を先頭に固定する。行へ送る滑らかなスクロールの最中にシートを下げると、途中の位置で止まって戻せなくなっていた（v3.1.2）
+    $('sheetBody').addEventListener('scroll', () => { const b = $('sheetBody'); if (isMap() && !isWide() && state.sheet !== 'full' && !$('sheet').classList.contains('drag') && b.scrollTop) b.scrollTop = 0; }, { passive: true });
     $('rowsWrap').addEventListener('toggle', () => { if ($('rowsWrap').open && state.active != null && (isWide() || state.sheet === 'full')) requestAnimationFrame(() => { if (state.active != null) scrollToRow(state.active); }); }); // 区間表を開いたら、選んでいる区間の行へ送る（v3.0.7。選んでも折りたたみは開かない）
   }
   // ヘッダーのメニュー（v2 段階 3）：表示モード・現在位置から再取得（走行時間帯以外）・コース削除・このサイトについて

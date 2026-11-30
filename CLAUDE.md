@@ -8,7 +8,7 @@
 フェーズ1 は 2026-09-05 に完了・公開済み（https://route-weather.jp/）。v2.0.0（2026-09-27）で Beta を終了し UI を整理した（`docs/UI_V2.md`）。
 v3.0.0（2026-11-05）で、地図を画面いっぱいに敷き、下から引き出すシート（PC は左の欄）に要点と区間表を置く画面に変えた（`docs/UI_V3.md`。タイムライン概要と地図の全画面表示は外した：利用者判断）。
 2026-11-06：v3 は見やすさの点で不評のため正規 URL（`main`）は v2.0.4 に戻し、v3 はこのブランチ `v3` で煮詰める。確認用に https://beta.route-weather.jp（Cloudflare Workers の静的アセットだけの「route-weather-beta」。設定は `beta/wrangler.jsonc`、`scripts/deploy-beta.sh` で手元から配置。`beta/_headers` で検索避け（配置のときだけサイトの直下に写す。`main` に入っても正規 URL には効かせないため））に置く。完成したら改めて `main` に入れて正規 URL で公開する。Ride with GPS の OAuth は戻り先が正規 URL 固定のため beta では使えない（URL 貼り付けは中継の許可リストに beta を足して使える）
-2026-11-30：v3 を煮詰め終え（v3.0.2〜v3.1.1）、正規 URL を v2.0.5 から **v3.1.1** に差し替えた（利用者判断）。`main` は v3 と同じ中身。念のため v2.0.5 に戻せるようにしてある（下の「v3 の公開の記録と、v2.0.5 への戻し方」）。beta（https://beta.route-weather.jp）は当面そのまま残してあり、今後どう使うかは利用者に確認する
+2026-11-30：v3 を煮詰め終え（v3.0.2〜v3.1.1）、正規 URL を v2.0.5 から **v3.1.1** に差し替えた（利用者判断）。`main` は v3 と同じ中身。念のため v2.0.5 に戻せるようにしてある（下の「v3 の公開の記録と、v2.0.5 への戻し方」）。確認用の beta（https://beta.route-weather.jp）は同日に閉じた（利用者判断。Worker「route-weather-beta」を削除、中継の `ALLOWED_ORIGINS` から外した、`beta/`・`scripts/deploy-beta.sh` を削除）。以後の開発と公開は `main` で行う（ブランチ `v3` は公開時点のまま残してある）
 フェーズ2（`docs/RDD_06.md` §8）を実装中。実装済み：区間別速度（P-4）、走行中の再計算（P-5）、コース反転（C-7）、最近のコース（C-8）、
 注意報・警報の区間紐付け（V-7）、体感温度・湿度・日照（V-8）、画像共有（V-9）、ダークモード（V-10）、アメダス実況、PWA、OSM タイルの静的地図。
 V-6 本地図は Leaflet で実装済み（2026-09-05 に利用者が許可）。Android 実機確認済み。キューシート変換ツール連携（C-9）はツール未作成のため対象外。
@@ -38,10 +38,10 @@ V-6 本地図は Leaflet で実装済み（2026-09-05 に利用者が許可）�
   1. `git checkout main && git pull`（作業ツリーをきれいに）
   2. `bash scripts/rollback-to-v2.sh`：`main` に「中身を `v2.0.5-final` と同じに戻す」コミットを 1 つ足す（履歴は消さない。push はしない。中身が一致しないときは止まる）。`.github/`（配置のワークフロー）だけは今のものを残す
   3. `git push origin main` → Actions の完了を待つ → 正規 URL でフッターが v2.0.5 になったことを確認（`sw.js` は v2 の rw-v10 に戻り、内容が変わるので端末側のキャッシュは作り直される）
-  - `git reset`／強制 push で履歴を巻き戻さない。戻したあとは `main` の中身が v2 になるので、`scripts/`・`beta/` と本書の v3 向けの記述は `main` から消える（ブランチ `v3` とタグ `v3.1.1` には残る）
+  - `git reset`／強制 push で履歴を巻き戻さない。戻したあとは `main` の中身が v2 になるので、`scripts/` と本書の v3 向けの記述は `main` から消える（ブランチ `v3` とタグ `v3.1.1` には残る）
   - 戻したあとでもう一度 v3 を出すときは、2026-11-27 と同じく v3 側で `git merge -s ours main` をしてから `main` を早送りする（普通にマージすると「戻す」コミットが効いたままになる）
 - 配置の注意（2026-11-30）：`actions/deploy-pages` に、成果物のアップロード直後だと「Found 0 artifact(s)」で配置が失敗する不具合がある（actions/deploy-pages#451。v3.1.1 の公開で 3 回続けて失敗）。`.github/workflows/pages.yml` に、配置の前に 20 秒待つステップを入れて回避している。失敗したジョブの「再実行」は成果物が 2 つになって必ず失敗するので、やり直すときは `gh workflow run pages.yml --ref main` で新しい実行を起こす
-- beta：`scripts/deploy-beta.sh` はブランチ `v3` で実行する作りのまま。beta をやめるなら Worker「route-weather-beta」を消し、`worker/wrangler.toml` の `ALLOWED_ORIGINS` から beta を外して中継を配置し直す（どちらも利用者に確認してから）
+- beta は 2026-11-30 に閉じた。また試作を別 URL で見せたくなったら、v3.1.1 のタグにある `beta/wrangler.jsonc`・`beta/_headers`・`scripts/deploy-beta.sh` を戻し（Cloudflare Workers の静的アセットだけの Worker ＋ 独自ドメイン、`_headers` で検索避け）、中継の `ALLOWED_ORIGINS` に足して配置する。`wrangler pages project create` は使わない（作業フォルダを丸ごと上げてしまう）
 
 ## DNS
 
