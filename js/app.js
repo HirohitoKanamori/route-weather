@@ -1,5 +1,5 @@
 // Route-Weather.jp — 画面・入力・ネットワーク（ui / view / 取得層）
-import { RW } from './core.js?v=3.0.7'; // 版を付けて、公開直後に新しい app.js と古い core.js（HTTP キャッシュ）が混ざらないようにする
+import { RW } from './core.js?v=3.0.8'; // 版を付けて、公開直後に新しい app.js と古い core.js（HTTP キャッシュ）が混ざらないようにする
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -823,7 +823,7 @@ import { RW } from './core.js?v=3.0.7'; // 版を付けて、公開直後に新�
     hit.addEventListener('pointerleave', () => { if (!state.pinned) hide(); });
     hit.addEventListener('pointerdown', e => { // iPhone：タップで固定、再タップで解除
       e.preventDefault();
-      if (state.pinned) { state.pinned = false; hide(); } else { state.pinned = true; show(e.clientX, e.clientY); tip.classList.add('pinned'); const r = svg.getBoundingClientRect(); selectRow(rowFor(axis.dOf((e.clientX - r.left) * (W / r.width))), { keepTip: true }); }
+      if (state.pinned) { state.pinned = false; hide(); if (state.active != null) clearSelection(); } else { state.pinned = true; show(e.clientX, e.clientY); tip.classList.add('pinned'); const r = svg.getBoundingClientRect(); selectRow(rowFor(axis.dOf((e.clientX - r.left) * (W / r.width))), { keepTip: true }); }
     });
     state.pinned = false; hide();
   }
@@ -1127,7 +1127,7 @@ import { RW } from './core.js?v=3.0.7'; // 版を付けて、公開直後に新�
       const ang = (pt.wd + 180) - 90; const len = (10 + pt.ws * 1.6) * MAP_ARROW_K; const box = len + 20;
       const html = `<svg width="${box}" height="${box}" viewBox="${-box / 2} ${-box / 2} ${box} ${box}" xmlns="http://www.w3.org/2000/svg">${mapArrow(0, 0, ang, len, cols[pt.cls])}</svg>`;
       const icon = L.divIcon({ html, className: 'windIcon', iconSize: [box, box], iconAnchor: [box / 2, box / 2] });
-      L.marker([pt.lat, pt.lon], { icon, keyboard: false, title: `${Math.round(pt.d)} km ${REL[pt.cls]}風` }).on('click', () => selectRow(rowFor(pt.d), { open: true, scroll: true })).addTo(lmapLayers.arrows);
+      L.marker([pt.lat, pt.lon], { icon, keyboard: false, title: `${Math.round(pt.d)} km ${REL[pt.cls]}風` }).on('click', () => { const k = rowFor(pt.d); if (state.active === k) clearSelection(); else selectRow(k, { open: true, scroll: true }); }).addTo(lmapLayers.arrows); // 選んでいる区間の矢印をもう一度押すと解除して全体に戻す（v3.0.8）
     }
     const s0 = P[0], g = P[P.length - 1];
     L.circleMarker([s0.lat, s0.lon], { radius: 12, color: halo, weight: 3, fillColor: cssVar('--ink'), fillOpacity: 1 }).bindTooltip('スタート').addTo(lmapLayers.marks);
@@ -1729,7 +1729,10 @@ import { RW } from './core.js?v=3.0.7'; // 版を付けて、公開直後に新�
     window.addEventListener('pointerup', e => { if (e.pointerType === 'mouse') end(); });
     sh.addEventListener('click', e => { if (Date.now() < quietUntil) { e.stopPropagation(); e.preventDefault(); } }, true);
     grab.addEventListener('click', () => { if (!isWide()) setSheet(ORDER[(ORDER.indexOf(state.sheet) + 1) % 3]); });
-    $('strip').addEventListener('click', e => { const svg = e.target.closest('svg'); if (!svg || !state.rows || !state.result) return; const r = svg.getBoundingClientRect(); const d = Math.max(0, Math.min(state.course.total, (e.clientX - r.left) / r.width * state.course.total)); selectRow(rowFor(d), { scroll: true }); });
+    $('strip').addEventListener('click', e => { const svg = e.target.closest('svg'); if (!svg || !state.rows || !state.result) return; const r = svg.getBoundingClientRect(); const d = Math.max(0, Math.min(state.course.total, (e.clientX - r.left) / r.width * state.course.total));
+      const cur = state.active != null && state.rows.find(q => q.from === state.active), pad = 14 / r.width * state.course.total; // 選んでいる区間（枠の左右 14 px まで）をもう一度押したら、選択を解除してコース全体に戻す（v3.0.8）
+      if (cur && d >= cur.from - pad && d <= cur.to + pad) { clearSelection(); return; }
+      selectRow(rowFor(d), { scroll: true }); });
     $('rowsTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !state.result) return; state.fromHere = b.dataset.here === '1'; state.active = null; state.open.clear(); renderRows(); renderStrip(); });
     $('rows').addEventListener('click', e => { const b = e.target.closest('.row'); if (b) selectRow(+b.dataset.k, { toggle: true, scroll: state.sheet === 'peek' && !isWide() }); });
     $('sheetBody').addEventListener('scroll', onRowsScroll, { passive: true });
