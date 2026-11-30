@@ -1,5 +1,5 @@
 // Route-Weather.jp — 画面・入力・ネットワーク（ui / view / 取得層）
-import { RW } from './core.js?v=3.0.8'; // 版を付けて、公開直後に新しい app.js と古い core.js（HTTP キャッシュ）が混ざらないようにする
+import { RW } from './core.js?v=3.1.0'; // 版を付けて、公開直後に新しい app.js と古い core.js（HTTP キャッシュ）が混ざらないようにする
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -582,13 +582,13 @@ import { RW } from './core.js?v=3.0.8'; // 版を付けて、公開直後に新�
   }
   function renderSummary() {
     const cards = summaryCards(); const g = cards[0];
-    let h = `<div class="sumHead"><div class="goal"><span class="k">ゴール予定</span><b>${esc(g.v)}</b><span class="s">${esc(g.s)}</span></div><button type="button" class="btn small" id="share" title="地図と要点を画像にして共有・保存">画像で共有</button></div>`;
+    let h = `<div class="sumHead"><div class="goal"><span class="k">ゴール予定</span><b>${esc(g.v)}</b><span class="s">${esc(g.s)}</span></div><button type="button" class="btn small" id="share" title="地図・要点・タイムライン概要を画像にして共有・保存">画像で共有</button></div>`;
     if (cards.length > 1) {
       h += '<div class="kpis">' + cards.slice(1).map(c => `<button type="button" class="kpi ${c.cls}" data-id="${c.id}" aria-expanded="false" aria-controls="kpiDetail"><span class="k">${c.k}</span><b>${esc(c.num)}${c.unit ? '<small>' + c.unit + '</small>' : ''}</b></button>`).join('') + '</div>';
       h += '<div class="kpiDetail" id="kpiDetail" hidden></div>';
     }
     const el = $('summary'); el.innerHTML = h;
-    $('share').addEventListener('click', async () => { const b = $('share'); b.disabled = true; try { await shareMapImage(); } catch (e) { setStatus('画像の共有に失敗しました：' + e.message, 'err'); } finally { b.disabled = false; } });
+    $('share').addEventListener('click', async () => { const b = $('share'); b.disabled = true; try { await shareImage(); } catch (e) { setStatus('画像の共有に失敗しました：' + e.message, 'err'); } finally { b.disabled = false; } });
     el.querySelectorAll('.kpi').forEach(b => b.addEventListener('click', () => {
       if (state.sheet === 'peek' && !isWide()) setSheet('half'); // 下げた状態では詳細が隠れるので上げる
       const d = $('kpiDetail'); const open = b.getAttribute('aria-expanded') === 'true';
@@ -640,8 +640,14 @@ import { RW } from './core.js?v=3.0.8'; // 版を付けて、公開直後に新�
   }
   // ===== タイムライン概要（v2 と同じ図。v3 ではシートを 1 段上げたところに置く） =====
   function renderRibbon() {
-    const host = $('ribbon'); const { S, step, p, trend } = state.result; const course = state.course;
-    const W = Math.max(320, Math.floor(host.clientWidth || 360)); const L = 30, RM = 8, innerW = W - L - RM;
+    const host = $('ribbon'); const W = Math.max(320, Math.floor(host.clientWidth || 360));
+    const r = ribbonSvg(W); host.innerHTML = r.svg;
+    bindRibbon(host, state.result.S, r.axis, W);
+  }
+  // タイムライン概要の SVG 文字列と横軸を、論理幅 W で作る（画面と共有画像で共用。v3.1.0）
+  function ribbonSvg(W) {
+    const { S, step, p, trend } = state.result; const course = state.course;
+    const L = 30, RM = 8, innerW = W - L - RM;
     const lanes = { time: { y: 2, h: 26 }, dist: { y: 30, h: 14 } }; let y = 48;
     const order = [['wind', 54], ['rain', 44], ['temp', 44], ['ele', 40]]; // v2.0.2：傾向モード（GSM）でも風レーンを出す（区間×通過日の表と併記）
     for (const [k, h] of order) { lanes[k] = { y, h }; y += h + 4; }
@@ -779,8 +785,7 @@ import { RW } from './core.js?v=3.0.8'; // 版を付けて、公開直後に新�
     // カーソルとヒット領域
     s += `<line id="cur" x1="0" y1="${top}" x2="0" y2="${bottom}" stroke="var(--ink)" stroke-width="1" opacity="0"/>`;
     s += `<rect id="hit" x="${L}" y="0" width="${innerW}" height="${H}" fill="transparent"/></svg>`;
-    host.innerHTML = s;
-    bindRibbon(host, S, axis, W);
+    return { svg: s, axis, W, H };
   }
   // リボンの横軸。距離に比例させつつ、仮眠は時間に比例した幅の帯として挟む（タイムラインとして読めるように）
   function ribbonAxis(course, p, L, innerW) {
@@ -1392,19 +1397,6 @@ import { RW } from './core.js?v=3.0.8'; // 版を付けて、公開直後に新�
   }
 
   const FONT = '-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif';
-  // canvas 用の折り返し（日本語は文字単位で折る）
-  function wrapText(ctx, str, maxW) {
-    const out = []; let cur = '', brk = -1; const BR = ' 、／・）〜';
-    for (const ch of String(str)) {
-      if (ctx.measureText(cur + ch).width > maxW && cur) {
-        if (brk > 0) { out.push(cur.slice(0, brk).trimEnd()); cur = cur.slice(brk).trimStart() + ch; } else { out.push(cur); cur = ch; }
-        brk = -1;
-      } else cur += ch;
-      if (BR.includes(ch)) brk = cur.length; // 区切りの直後で折る
-    }
-    if (cur) out.push(cur);
-    return out;
-  }
   const SHARE_TAG = '#routeweatherjp';
   // canvas → PNG → 共有シート（共有非対応なら保存）
   async function deliverPng(canvas, name) {
@@ -1418,18 +1410,18 @@ import { RW } from './core.js?v=3.0.8'; // 版を付けて、公開直後に新�
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
-  // ===== 画像で共有（v3）：地図と要点を 1 枚に。1080×1350（上＝コース名と走行計画、中＝地図、下＝ゴール予定と 5 指標・出典） =====
-  const IMG_W = 1080, IMG_H = 1350, IMG_HEAD = 172, IMG_MAP_H = 830;
-  // 地図の部分：モノクロのタイル＋天気で色分けした経路＋進行方向＋風矢印。画像は常にライトの色で描く
+  // ===== 画像で共有（v3.1.0）：1600×900 の横長 1 枚。上＝コース名と走行計画、左＝地図、右＝ゴール予定・5 指標・タイムライン概要、下＝出典（利用者の要望 2026-11-30） =====
+  const IMG_W = 1600, IMG_H = 900, IMG_M = 40, IMG_GAP = 36, IMG_TOP = 152, IMG_BOT = 828, IMG_MAP_W = 704; // 本体（地図・右の列）は IMG_TOP〜IMG_BOT
+  // 地図の部分：モノクロのタイル＋天気で色分けした経路＋進行方向＋風矢印＋凡例（左下）・出典（右上）。画像は常にライトの色で描く
   async function drawShareMap(W, H) {
-    const { S, p } = state.result; const P = state.course.pts; const pad = 64, padBot = 120; // 下＝凡例
+    const { S, p } = state.result; const P = state.course.pts; const pad = 48, padTop = 64, padBot = 84; // 上＝出典、下＝凡例
     const lats = P.map(q => q.lat), lons = P.map(q => q.lon);
     const minLa = Math.min(...lats), maxLa = Math.max(...lats), minLo = Math.min(...lons), maxLo = Math.max(...lons);
     const proj = (lat, lon, z) => { const n = 256 * 2 ** z; const sn = Math.sin(lat * Math.PI / 180); return [(lon + 180) / 360 * n, (0.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI)) * n]; };
     let z = 17;
-    for (; z > 3; z--) { const a = proj(maxLa, minLo, z), b = proj(minLa, maxLo, z); if (b[0] - a[0] <= W - 2 * pad && b[1] - a[1] <= H - pad - padBot) break; }
+    for (; z > 3; z--) { const a = proj(maxLa, minLo, z), b = proj(minLa, maxLo, z); if (b[0] - a[0] <= W - 2 * pad && b[1] - a[1] <= H - padTop - padBot) break; }
     const c = proj((minLa + maxLa) / 2, (minLo + maxLo) / 2, z);
-    const ox = Math.round(c[0] - W / 2), oy = Math.round(c[1] - pad - (H - pad - padBot) / 2);
+    const ox = Math.round(c[0] - W / 2), oy = Math.round(c[1] - padTop - (H - padTop - padBot) / 2);
     const px = (lat, lon) => { const q = proj(lat, lon, z); return [q[0] - ox, q[1] - oy]; };
     const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext('2d');
@@ -1467,10 +1459,10 @@ import { RW } from './core.js?v=3.0.8'; // 版を付けて、公開直後に新�
     const dot = (q, r, fill, stroke) => { const a = px(q.lat, q.lon); ctx.beginPath(); ctx.arc(a[0], a[1], r, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = stroke; ctx.stroke(); };
     dot(P[0], 18, v('--ink'), '#FFFFFF'); dot(P[P.length - 1], 15, '#FFFFFF', v('--ink'));
     if (p.anchor) dot(RW.course.interp(state.course, p.anchor.d), 18, '#6E5A8E', '#FFFFFF');
-    // 凡例（左下）と出典（右下。OSM の利用条件）
+    // 凡例（左下。画面の凡例と同じ言い方）と出典（右上。OSM の利用条件。凡例と同じ行には収まらないため）
     const box = (x, y, w, h) => { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, 10); else ctx.rect(x, y, w, h); ctx.fill(); };
     ctx.font = '20px ' + FONT;
-    const items = [['line', v('--wx-sun'), '晴れ'], ['line', v('--wx-cloud'), '曇り'], ['line', v('--wx-rain'), '雨'], ['arrow', v('--head'), '向かい風'], ['arrow', v('--cross'), '横風'], ['arrow', v('--tail'), '追い風']];
+    const items = [['line', v('--wx-sun'), '晴れ'], ['line', v('--wx-cloud'), '曇り'], ['line', v('--wx-rain'), '雨'], ['arrow', v('--head'), '向かい'], ['arrow', v('--cross'), '横'], ['arrow', v('--tail'), '追い']];
     if (S.some(s => s.na)) items.splice(3, 0, ['dash', v('--na'), '予報なし']); // 範囲外と取得の失敗のどちらにも当てはまる言い方
     const lw = items.reduce((a, it) => a + 32 + ctx.measureText(it[2]).width + 16, 0) + 12, lh = 44, ly = H - 16 - lh;
     box(16, ly, lw, lh);
@@ -1480,47 +1472,85 @@ import { RW } from './core.js?v=3.0.8'; // 版を付けて、公開直後に新�
       else { ctx.strokeStyle = color; ctx.lineWidth = kind === 'dash' ? 3 : 7; ctx.lineCap = 'round'; ctx.setLineDash(kind === 'dash' ? [6, 7] : []); ctx.beginPath(); ctx.moveTo(x, yy - 7); ctx.lineTo(x + 24, yy - 7); ctx.stroke(); ctx.setLineDash([]); }
       x += 32; ctx.fillStyle = '#102A1E'; ctx.fillText(label, x, yy); x += ctx.measureText(label).width + 16;
     }
-    const attr = '© OpenStreetMap contributors'; const tw = ctx.measureText(attr).width;
-    box(W - tw - 40, ly, tw + 24, lh); ctx.fillStyle = '#4A5B50'; ctx.fillText(attr, W - tw - 28, yy);
+    ctx.font = '17px ' + FONT; const attr = '© OpenStreetMap contributors'; const tw = ctx.measureText(attr).width;
+    box(W - tw - 40, 16, tw + 24, 34); ctx.fillStyle = '#4A5B50'; ctx.fillText(attr, W - tw - 28, 39);
     return canvas;
   }
-  // 共有画像は画面の表示モードによらずライトの色で描く
-  const IMG_COL = { '--wx-rain': '#6E9AD6', '--wx-cloud': '#A6AEB3', '--wx-sun': '#F0B36B', '--na': '#6F7A80', '--ink': '#102A1E', '--ink-2': '#4A5B50', '--ink-3': '#85918A', '--line': '#D2DACF', '--head': '#C8462B', '--tail': '#2E7D5B', '--cross': '#C79A2F', '--rain': '#3B6FB6' };
-  async function shareMapImage() {
+  // 共有画像は画面の表示モードによらずライトの色で描く（index.html の :root の値。タイムライン概要の SVG の var() もこれで置き換える）
+  const IMG_COL = { '--wx-rain': '#6E9AD6', '--wx-cloud': '#A6AEB3', '--wx-sun': '#F0B36B', '--na': '#6F7A80', '--ink': '#102A1E', '--ink-2': '#4A5B50', '--ink-3': '#85918A', '--line': '#D2DACF', '--head': '#C8462B', '--tail': '#2E7D5B', '--cross': '#C79A2F', '--rain': '#3B6FB6',
+    '--card': '#fff', '--paper': '#F3F5F0', '--paper-2': '#E5EAE2', '--night': '#2A3448', '--sleep': '#6E5A8E', '--brand': '#11532C', '--ele-op': '.42' };
+  // タイムライン概要を、幅 dw・高さ maxH 以内に収まる論理幅で作り直し（画面の幅によらず同じ見え方。拡大は 2 倍まで）、SVG を画像にして (x, y) に描く。描いた高さを返す
+  // 画像として読む SVG にはページの CSS が効かないので、文字のクラスは <style> に、var() は実際の色に直す。SVG の width／height を描く大きさにして、拡大でぼけないようにする
+  async function drawRibbonImage(ctx, x, y, dw, maxH) {
+    const k = Math.min(2, maxH / ribbonSvg(Math.round(dw / 2)).H); const lw = Math.ceil(dw / k); // 図の高さは幅によらない
+    const r = ribbonSvg(lw); const dh = Math.round(r.H * dw / lw);
+    const ink2 = IMG_COL['--ink-2'];
+    const css = `text{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;font-feature-settings:"palt","tnum"}.tick{font-size:10px;fill:${ink2}}.tick.day{font-weight:700;fill:${IMG_COL['--ink']}}.lane-label{font-size:10px;fill:${ink2}}`; // 画面（index.html）の .tick・.lane-label と同じ
+    const xml = r.svg.replace(/<line id="cur"[^>]*\/>|<rect id="hit"[^>]*\/>/g, '').replace(`width="${lw}" height="${r.H}"`, `width="${dw}" height="${dh}"`)
+      .replace(/^(<svg[^>]*>)/, m => m + '<style>' + css + '</style>').replace(/var\((--[a-z0-9-]+)\)/g, (m, nm) => IMG_COL[nm] || '#000');
+    const url = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml;charset=utf-8' }));
+    try {
+      const img = new Image();
+      await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('タイムライン概要の画像化に失敗しました')); img.src = url; });
+      ctx.drawImage(img, x, y, dw, dh);
+    } finally { URL.revokeObjectURL(url); }
+    return dh;
+  }
+  async function shareImage() {
     if (!state.result) return;
-    const { p } = state.result; const W = IMG_W, H = IMG_H, padX = 48;
+    const { S, p } = state.result; const W = IMG_W, H = IMG_H, M = IMG_M; const C = IMG_COL;
     const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = C['--paper']; ctx.fillRect(0, 0, W, H);
     const fit = (s, maxW) => { if (ctx.measureText(s).width <= maxW) return s; let t = s; while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1); return t + '…'; };
-    // 上：サイト名・コース名・走行計画
-    ctx.fillStyle = '#11532C'; ctx.font = 'bold 26px ' + FONT; ctx.fillText('Route-Weather.jp', padX, 52);
-    ctx.fillStyle = IMG_COL['--ink']; ctx.font = 'bold 42px ' + FONT; ctx.fillText(fit(state.course.name, W - padX * 2), padX, 108);
+    // 上の帯：コース名（左）・サイト名（右）、その下に走行計画
+    ctx.font = 'bold 24px ' + FONT; const site = 'Route-Weather.jp', siteW = ctx.measureText(site).width;
+    ctx.fillStyle = C['--brand']; ctx.fillText(site, W - M - siteW, 84);
+    ctx.fillStyle = C['--ink']; ctx.font = 'bold 44px ' + FONT; ctx.fillText(fit(state.course.name, W - M * 2 - siteW - 40), M, 84);
     const sleepMin = p.sleeps.reduce((a, x) => a + x.m, 0);
-    const plan = [`${F.fmtDT(p.start)} 出走`, `${p.spd} km/h`, `${n1(state.course.total)} km`, p.sleeps.length ? `仮眠 ${p.sleeps.length} 回・${sleepMin} 分` : '', p.anchor ? `現在地 ${Math.round(p.anchor.d)} km（${F.fmtH(p.anchor.t)}）から` : ''].filter(Boolean).join('　');
-    ctx.fillStyle = IMG_COL['--ink-2']; ctx.font = '26px ' + FONT; ctx.fillText(fit(plan, W - padX * 2), padX, 150);
-    // 中：地図
-    ctx.drawImage(await drawShareMap(W, IMG_MAP_H), 0, IMG_HEAD);
-    // 下：ゴール予定と 5 指標（画面の要点と同じ形）
+    const plan = [`${F.fmtDT(p.start)} 出走`, `${p.spd} km/h`, `${n1(state.course.total)} km`, p.sleeps.length ? `仮眠 ${p.sleeps.length} 回・${sleepMin} 分` : '仮眠なし', p.anchor ? `現在地 ${Math.round(p.anchor.d)} km（${F.fmtH(p.anchor.t)}）から` : ''].filter(Boolean).join('　');
+    ctx.fillStyle = C['--ink-2']; ctx.font = '24px ' + FONT; ctx.fillText(fit(plan, W - M * 2), M, 122);
+    // 左：地図（角丸で切り抜き）
+    const mapH = IMG_BOT - IMG_TOP; const map = await drawShareMap(IMG_MAP_W, mapH);
+    ctx.save(); ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(M, IMG_TOP, IMG_MAP_W, mapH, 16); else ctx.rect(M, IMG_TOP, IMG_MAP_W, mapH); ctx.clip(); ctx.drawImage(map, M, IMG_TOP); ctx.restore();
+    // 右：ゴール予定と 5 指標（画面の要点と同じ形）
+    const rx = M + IMG_MAP_W + IMG_GAP, rw = W - M - rx;
     const cards = summaryCards(); const goal = cards[0], kpis = cards.slice(1);
-    let y = IMG_HEAD + IMG_MAP_H + 56;
-    ctx.fillStyle = IMG_COL['--ink-2']; ctx.font = '26px ' + FONT; ctx.fillText('ゴール予定', padX, y);
-    y += 56; ctx.fillStyle = IMG_COL['--ink']; ctx.font = 'bold 50px ' + FONT; ctx.fillText(goal.v, padX, y);
-    const gw = ctx.measureText(goal.v).width; ctx.fillStyle = IMG_COL['--ink-2']; ctx.font = '28px ' + FONT; ctx.fillText(fit(goal.s || '', W - padX * 2 - gw - 20), padX + gw + 20, y);
+    ctx.fillStyle = C['--ink-2']; ctx.font = '20px ' + FONT; ctx.fillText('ゴール予定', rx, IMG_TOP + 16);
+    let y = IMG_TOP + 66; ctx.fillStyle = C['--ink']; ctx.font = 'bold 44px ' + FONT; ctx.fillText(goal.v, rx, y);
+    const gw = ctx.measureText(goal.v).width; ctx.fillStyle = C['--ink-2']; ctx.font = '24px ' + FONT;
+    if (goal.s && ctx.measureText(goal.s).width > rw - gw - 20) ctx.font = '20px ' + FONT; // 走行中の再計算の長い補足は 1 段小さく
+    ctx.fillText(fit(goal.s || '', rw - gw - 20), rx + gw + 20, y);
+    y += 22;
     if (kpis.length) {
-      const ky = y + 26, cw = (W - padX * 2) / kpis.length, vcol = { head: IMG_COL['--head'], rain: IMG_COL['--rain'] };
-      ctx.fillStyle = IMG_COL['--ink']; ctx.fillRect(padX, ky, W - padX * 2, 3);
-      ctx.fillStyle = IMG_COL['--line']; ctx.fillRect(padX, ky + 112, W - padX * 2, 2);
+      const cw = rw / kpis.length, vcol = { head: C['--head'], rain: C['--rain'] };
+      ctx.fillStyle = C['--ink']; ctx.fillRect(rx, y, rw, 3);
       kpis.forEach((c, i) => {
-        const x = padX + i * cw;
-        ctx.fillStyle = IMG_COL['--ink-2']; ctx.font = '24px ' + FONT; ctx.fillText(c.k, x, ky + 40);
-        ctx.fillStyle = vcol[c.cls] || IMG_COL['--ink']; ctx.font = 'bold 46px ' + FONT; ctx.fillText(c.num, x, ky + 94);
-        if (c.unit) { const w = ctx.measureText(c.num).width; ctx.fillStyle = IMG_COL['--ink-2']; ctx.font = '600 24px ' + FONT; ctx.fillText(c.unit, x + w + 2, ky + 94); }
+        const x = rx + i * cw;
+        ctx.fillStyle = C['--ink-2']; ctx.font = '20px ' + FONT; ctx.fillText(c.k, x, y + 32);
+        ctx.fillStyle = vcol[c.cls] || C['--ink']; ctx.font = 'bold 36px ' + FONT; ctx.fillText(c.num, x, y + 76);
+        if (c.unit) { const w = ctx.measureText(c.num).width; ctx.fillStyle = C['--ink-2']; ctx.font = '600 20px ' + FONT; ctx.fillText(c.unit, x + w + 2, y + 76); }
       });
-      y = ky + 112;
+      y += 94;
     }
-    ctx.fillStyle = IMG_COL['--ink-3']; ctx.font = '20px ' + FONT;
-    wrapText(ctx, '出典：気象庁 数値予報（MSM/GSM）— Open-Meteo 経由 ／ 予報取得 ' + F.fmtDT(state.series.fetchedAt), W - padX * 2).slice(0, 2).forEach((ln, i) => ctx.fillText(ln, padX, Math.min(H - 16, y + 40 + i * 28)));
+    ctx.fillStyle = C['--line']; ctx.fillRect(rx, y, rw, 2); // 要点とタイムライン概要の区切り（5 指標の表の下の線を兼ねる）
+    // 右：タイムライン概要（見出しは付けない）とその凡例
+    y += 20; y += await drawRibbonImage(ctx, rx, y, rw, IMG_BOT - y - 36);
+    {
+      const items = [[C['--head'], 1, '向かい風'], [C['--cross'], 1, '横風'], [C['--tail'], 1, '追い風'], [C['--rain'], 1, '降水 mm/h'], [C['--night'], .25, '夜間']]; // 濃さは画面の凡例と同じ
+      if (p.sleeps.length) items.push([C['--sleep'], .45, '仮眠']);
+      if (S.some(s => s.na)) items.push([C['--na'], .5, '予報なし']);
+      ctx.font = '20px ' + FONT; const iw = items.map(it => 30 + ctx.measureText(it[2]).width); const gap = Math.min(28, (rw - iw.reduce((a, b) => a + b, 0)) / Math.max(1, items.length - 1));
+      let x = rx; const ly = y + 33;
+      items.forEach(([col, op, label], i) => {
+        ctx.globalAlpha = op; ctx.fillStyle = col; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, ly - 15, 22, 14, 3); else ctx.rect(x, ly - 15, 22, 14); ctx.fill(); ctx.globalAlpha = 1;
+        ctx.fillStyle = C['--ink-2']; ctx.fillText(label, x + 30, ly); x += iw[i] + gap;
+      });
+    }
+    // 下の帯：出典と予報の取得時刻（左）、サイトの住所（右）
+    ctx.fillStyle = C['--ink-3']; ctx.font = '17px ' + FONT; const url = 'route-weather.jp', uw = ctx.measureText(url).width;
+    ctx.fillText(url, W - M - uw, H - 36);
+    ctx.fillText(fit('予報は参考情報です。出典：気象庁 数値予報（MSM/GSM）— Open-Meteo 経由 ／ 予報取得 ' + F.fmtDT(state.series.fetchedAt), W - M * 2 - uw - 40), M, H - 36);
     await deliverPng(canvas, `route-weather-${F.ymd(p.start)}.png`);
   }
 
