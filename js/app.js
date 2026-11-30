@@ -1,5 +1,5 @@
 // Route-Weather.jp — 画面・入力・ネットワーク（ui / view / 取得層）
-import { RW } from './core.js?v=3.1.0'; // 版を付けて、公開直後に新しい app.js と古い core.js（HTTP キャッシュ）が混ざらないようにする
+import { RW } from './core.js?v=3.1.1'; // 版を付けて、公開直後に新しい app.js と古い core.js（HTTP キャッシュ）が混ざらないようにする
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -1510,11 +1510,11 @@ import { RW } from './core.js?v=3.1.0'; // 版を付けて、公開直後に新�
     const sleepMin = p.sleeps.reduce((a, x) => a + x.m, 0);
     const plan = [`${F.fmtDT(p.start)} 出走`, `${p.spd} km/h`, `${n1(state.course.total)} km`, p.sleeps.length ? `仮眠 ${p.sleeps.length} 回・${sleepMin} 分` : '仮眠なし', p.anchor ? `現在地 ${Math.round(p.anchor.d)} km（${F.fmtH(p.anchor.t)}）から` : ''].filter(Boolean).join('　');
     ctx.fillStyle = C['--ink-2']; ctx.font = '24px ' + FONT; ctx.fillText(fit(plan, W - M * 2), M, 122);
-    // 左：地図（角丸で切り抜き）
-    const mapH = IMG_BOT - IMG_TOP; const map = await drawShareMap(IMG_MAP_W, mapH);
-    ctx.save(); ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(M, IMG_TOP, IMG_MAP_W, mapH, 16); else ctx.rect(M, IMG_TOP, IMG_MAP_W, mapH); ctx.clip(); ctx.drawImage(map, M, IMG_TOP); ctx.restore();
-    // 右：ゴール予定と 5 指標（画面の要点と同じ形）
-    const rx = M + IMG_MAP_W + IMG_GAP, rw = W - M - rx;
+    // 右：地図（角丸で切り抜き）。PC の画面（左に要点とタイムライン概要、右に地図）と同じ並び（v3.1.1：利用者判断）
+    const mapH = IMG_BOT - IMG_TOP, mx = W - M - IMG_MAP_W; const map = await drawShareMap(IMG_MAP_W, mapH);
+    ctx.save(); ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(mx, IMG_TOP, IMG_MAP_W, mapH, 16); else ctx.rect(mx, IMG_TOP, IMG_MAP_W, mapH); ctx.clip(); ctx.drawImage(map, mx, IMG_TOP); ctx.restore();
+    // 左：ゴール予定と 5 指標（画面の要点と同じ形）
+    const rx = M, rw = mx - IMG_GAP - rx;
     const cards = summaryCards(); const goal = cards[0], kpis = cards.slice(1);
     ctx.fillStyle = C['--ink-2']; ctx.font = '20px ' + FONT; ctx.fillText('ゴール予定', rx, IMG_TOP + 16);
     let y = IMG_TOP + 66; ctx.fillStyle = C['--ink']; ctx.font = 'bold 44px ' + FONT; ctx.fillText(goal.v, rx, y);
@@ -1534,7 +1534,7 @@ import { RW } from './core.js?v=3.1.0'; // 版を付けて、公開直後に新�
       y += 94;
     }
     ctx.fillStyle = C['--line']; ctx.fillRect(rx, y, rw, 2); // 要点とタイムライン概要の区切り（5 指標の表の下の線を兼ねる）
-    // 右：タイムライン概要（見出しは付けない）とその凡例
+    // 左：タイムライン概要（見出しは付けない）とその凡例
     y += 20; y += await drawRibbonImage(ctx, rx, y, rw, IMG_BOT - y - 36);
     {
       const items = [[C['--head'], 1, '向かい風'], [C['--cross'], 1, '横風'], [C['--tail'], 1, '追い風'], [C['--rain'], 1, '降水 mm/h'], [C['--night'], .25, '夜間']]; // 濃さは画面の凡例と同じ
