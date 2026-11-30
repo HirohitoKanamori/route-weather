@@ -8,6 +8,7 @@
 フェーズ1 は 2026-09-05 に完了・公開済み（https://route-weather.jp/）。v2.0.0（2026-09-27）で Beta を終了し UI を整理した（`docs/UI_V2.md`）。
 v3.0.0（2026-11-05）で、地図を画面いっぱいに敷き、下から引き出すシート（PC は左の欄）に要点と区間表を置く画面に変えた（`docs/UI_V3.md`。タイムライン概要と地図の全画面表示は外した：利用者判断）。
 2026-11-06：v3 は見やすさの点で不評のため正規 URL（`main`）は v2.0.4 に戻し、v3 はこのブランチ `v3` で煮詰める。確認用に https://beta.route-weather.jp（Cloudflare Workers の静的アセットだけの「route-weather-beta」。設定は `beta/wrangler.jsonc`、`scripts/deploy-beta.sh` で手元から配置。`beta/_headers` で検索避け（配置のときだけサイトの直下に写す。`main` に入っても正規 URL には効かせないため））に置く。完成したら改めて `main` に入れて正規 URL で公開する。Ride with GPS の OAuth は戻り先が正規 URL 固定のため beta では使えない（URL 貼り付けは中継の許可リストに beta を足して使える）
+2026-11-30：v3 を煮詰め終え（v3.0.2〜v3.1.1）、正規 URL を v2.0.5 から **v3.1.1** に差し替えた（利用者判断）。`main` は v3 と同じ中身。念のため v2.0.5 に戻せるようにしてある（下の「v3 の公開の記録と、v2.0.5 への戻し方」）。beta（https://beta.route-weather.jp）は当面そのまま残してあり、今後どう使うかは利用者に確認する
 フェーズ2（`docs/RDD_06.md` §8）を実装中。実装済み：区間別速度（P-4）、走行中の再計算（P-5）、コース反転（C-7）、最近のコース（C-8）、
 注意報・警報の区間紐付け（V-7）、体感温度・湿度・日照（V-8）、画像共有（V-9）、ダークモード（V-10）、アメダス実況、PWA、OSM タイルの静的地図。
 V-6 本地図は Leaflet で実装済み（2026-09-05 に利用者が許可）。Android 実機確認済み。キューシート変換ツール連携（C-9）はツール未作成のため対象外。
@@ -29,17 +30,17 @@ V-6 本地図は Leaflet で実装済み（2026-09-05 に利用者が許可）�
 - UI の文言は日本語。コード内コメントも日本語で可
 - 出走日時は 4 日前の 0:00（JST）以降のみ受け付け（`RW.const.START_BACK_DAYS`）、初期値は現在より先の最も近い 06:00（v1.1.2、`RW.fmt.minStart` / `nextStart`）。1200 km・90 時間の走行中でも実際の出走時刻を入れられるようにするため。予報の取得は過去 5 日分まで（`PAST_DAYS_MAX`）
 
-## v3 を正規 URL で公開するときの手順
+## v3 の公開の記録と、v2.0.5 への戻し方
 
-2026-11-27 に、`main` を v3 に「中身は v3 のまま」取り込んである（`git merge -s ours main`。`main` の「v2.0.4 に戻す」346dfae を v3 に反映させずに履歴だけつなぐため）。これで公開は `main` を v3 まで早送りするだけで済む。v3 を `main` に普通にマージしたり、取り消しの取り消し（revert の revert）をしたりしない。
-
-- 公開までに `main` を直したら（v2 系の修正など）、その都度 v3 で `git merge main` する。v2 の画面に対する修正は衝突するので、v3 の実装に手で入れ直す
-- 公開するとき（利用者の指示があってから）：
-  1. v3 で版を上げる（フッターの `#appVersion`・`index.html` の `js/app.js?v=`・`js/app.js` 先頭の `./core.js?v=`）。`sw.js` の VERSION も上げる（2026-11-05 に v3.0.0／v3.0.1 を開いた端末に、同じ `rw-v11` の古い本体が残っている場合があるため）
-  2. 本書の「今やっていること」と `README.md` の冒頭を「正規 URL は v3 系」に書き換える。テストを通し、beta で実機確認
-  3. `git checkout main && git merge --ff-only v3`。早送りできないと言われたら前提が崩れている（`main` に未取り込みのコミットがある）ので、無理に進めず v3 で `git merge main` からやり直す
-  4. `git push origin main` → Actions の完了を待つ → 正規 URL で版と動作を確認 → `git tag`
-- 公開後：beta を残すなら `scripts/deploy-beta.sh` の「ブランチ v3 で実行」の条件を見直す。やめるなら Worker「route-weather-beta」を消し、`worker/wrangler.toml` の `ALLOWED_ORIGINS` から beta を外して中継を配置し直す（どちらも利用者に確認してから）
+- 2026-11-27：`main` を v3 に「中身は v3 のまま」取り込んだ（`git merge -s ours main`。`main` の「v2.0.4 に戻す」346dfae を v3 に反映させずに履歴だけつなぐため）
+- 2026-11-30：`sw.js` の VERSION を上げ（rw-v12）、`main` を v3 まで早送り（`git merge --ff-only v3`）して v3.1.1 を正規 URL で公開。タグ `v3.1.1`。差し替え直前の `main`（v2.0.5 と、版を変えずに入れた共有画像の変更まで：d5b5baf）にタグ **`v2.0.5-final`** を打ってある
+- **v2.0.5 に戻すとき**（利用者の指示があってから）：
+  1. `git checkout main && git pull`（作業ツリーをきれいに）
+  2. `bash scripts/rollback-to-v2.sh`：`main` に「中身を `v2.0.5-final` と同じに戻す」コミットを 1 つ足す（履歴は消さない。push はしない。中身が一致しないときは止まる）
+  3. `git push origin main` → Actions の完了を待つ → 正規 URL でフッターが v2.0.5 になったことを確認（`sw.js` は v2 の rw-v10 に戻り、内容が変わるので端末側のキャッシュは作り直される）
+  - `git reset`／強制 push で履歴を巻き戻さない。戻したあとは `main` の中身が v2 になるので、`scripts/`・`beta/` と本書の v3 向けの記述は `main` から消える（ブランチ `v3` とタグ `v3.1.1` には残る）
+  - 戻したあとでもう一度 v3 を出すときは、2026-11-27 と同じく v3 側で `git merge -s ours main` をしてから `main` を早送りする（普通にマージすると「戻す」コミットが効いたままになる）
+- beta：`scripts/deploy-beta.sh` はブランチ `v3` で実行する作りのまま。beta をやめるなら Worker「route-weather-beta」を消し、`worker/wrangler.toml` の `ALLOWED_ORIGINS` から beta を外して中継を配置し直す（どちらも利用者に確認してから）
 
 ## DNS
 
