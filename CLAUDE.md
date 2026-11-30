@@ -36,10 +36,11 @@ V-6 本地図は Leaflet で実装済み（2026-09-05 に利用者が許可）�
 - 2026-11-30：`sw.js` の VERSION を上げ（rw-v12）、`main` を v3 まで早送り（`git merge --ff-only v3`）して v3.1.1 を正規 URL で公開。タグ `v3.1.1`。差し替え直前の `main`（v2.0.5 と、版を変えずに入れた共有画像の変更まで：d5b5baf）にタグ **`v2.0.5-final`** を打ってある
 - **v2.0.5 に戻すとき**（利用者の指示があってから）：
   1. `git checkout main && git pull`（作業ツリーをきれいに）
-  2. `bash scripts/rollback-to-v2.sh`：`main` に「中身を `v2.0.5-final` と同じに戻す」コミットを 1 つ足す（履歴は消さない。push はしない。中身が一致しないときは止まる）
+  2. `bash scripts/rollback-to-v2.sh`：`main` に「中身を `v2.0.5-final` と同じに戻す」コミットを 1 つ足す（履歴は消さない。push はしない。中身が一致しないときは止まる）。`.github/`（配置のワークフロー）だけは今のものを残す
   3. `git push origin main` → Actions の完了を待つ → 正規 URL でフッターが v2.0.5 になったことを確認（`sw.js` は v2 の rw-v10 に戻り、内容が変わるので端末側のキャッシュは作り直される）
   - `git reset`／強制 push で履歴を巻き戻さない。戻したあとは `main` の中身が v2 になるので、`scripts/`・`beta/` と本書の v3 向けの記述は `main` から消える（ブランチ `v3` とタグ `v3.1.1` には残る）
   - 戻したあとでもう一度 v3 を出すときは、2026-11-27 と同じく v3 側で `git merge -s ours main` をしてから `main` を早送りする（普通にマージすると「戻す」コミットが効いたままになる）
+- 配置の注意（2026-11-30）：`actions/deploy-pages` に、成果物のアップロード直後だと「Found 0 artifact(s)」で配置が失敗する不具合がある（actions/deploy-pages#451。v3.1.1 の公開で 3 回続けて失敗）。`.github/workflows/pages.yml` に、配置の前に 20 秒待つステップを入れて回避している。失敗したジョブの「再実行」は成果物が 2 つになって必ず失敗するので、やり直すときは `gh workflow run pages.yml --ref main` で新しい実行を起こす
 - beta：`scripts/deploy-beta.sh` はブランチ `v3` で実行する作りのまま。beta をやめるなら Worker「route-weather-beta」を消し、`worker/wrangler.toml` の `ALLOWED_ORIGINS` から beta を外して中継を配置し直す（どちらも利用者に確認してから）
 
 ## DNS
