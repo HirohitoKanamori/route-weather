@@ -1,5 +1,5 @@
 // Route-Weather.jp — 画面・入力・ネットワーク（ui / view / 取得層）
-import { RW } from './core.js?v=3.0.6'; // 版を付けて、公開直後に新しい app.js と古い core.js（HTTP キャッシュ）が混ざらないようにする
+import { RW } from './core.js?v=3.0.7'; // 版を付けて、公開直後に新しい app.js と古い core.js（HTTP キャッシュ）が混ざらないようにする
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -904,7 +904,7 @@ import { RW } from './core.js?v=3.0.6'; // 版を付けて、公開直後に新�
     }
     return out;
   }
-  // 行・地図の矢印・全体の帯から区間を選ぶ。地図はその区間に寄せ、表はその行を見せる
+  // 行・地図の矢印・全体の帯から区間を選ぶ。地図はその区間に寄せ、表はその行を見せる（v3.0.7：区間表を閉じていれば開かず、地図の札で値を見せる）
   // v3.0.4：スマホではシートの段階を変えない（下げた状態のまま地図に縁取りと値の札を出す）
   function selectRow(k, opt = {}) {
     if (!state.result) return; // コースを替えた直後（結果が無い間）は何もしない
@@ -922,6 +922,7 @@ import { RW } from './core.js?v=3.0.6'; // 版を付けて、公開直後に新�
     fitCourse();
   }
   function scrollToRow(k) {
+    if (!$('rowsWrap').open) return; // 区間表を閉じている間は動かさない（隠れた行の位置は 0 になる）。選んだ行へは開いたときに送る（v3.0.7）
     const body = $('sheetBody'), r = body.querySelector(`.row[data-k="${k}"]`); if (!r) return;
     let el = r; while (el.previousElementSibling && el.previousElementSibling.classList.contains('rnote')) el = el.previousElementSibling; // 直前の注記ごと見せる
     const th = $('rowsThead').offsetHeight;
@@ -932,10 +933,10 @@ import { RW } from './core.js?v=3.0.6'; // 版を付けて、公開直後に新�
   // 表のスクロールに地図を合わせる：スクロールが止まってから 1 回だけ（OSM のタイル取得を増やさない）
   const follow = { timer: 0, lock: 0 };
   function onRowsScroll() {
-    if (!isWide() || !state.rows || !state.result) return; // スマホは全部まで上げると地図がほぼ隠れるので、見えない地図のタイルを読まない
+    if (!isWide() || !state.rows || !state.result || !$('rowsWrap').open) return; // 区間表を閉じている間は動かさない（v3.0.7）。スマホは全部まで上げると地図がほぼ隠れるので、見えない地図のタイルを読まない
     clearTimeout(follow.timer);
     follow.timer = setTimeout(() => {
-      if (Date.now() < follow.lock) return;
+      if (Date.now() < follow.lock || !$('rowsWrap').open) return;
       const body = $('sheetBody'), th = $('rowsThead').getBoundingClientRect();
       if (th.top - body.getBoundingClientRect().top > 8) return; // 表の見出しが上に貼り付く前（要点を見ている間）は動かさない
       const rows = [...$('rows').querySelectorAll('.row')]; const r = rows.find(x => { const q = x.getBoundingClientRect(); return (q.top + q.bottom) / 2 > th.bottom; }); if (!r) return; // 見出しの下に半分以上見えている最初の行
@@ -1732,6 +1733,7 @@ import { RW } from './core.js?v=3.0.6'; // 版を付けて、公開直後に新�
     $('rowsTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !state.result) return; state.fromHere = b.dataset.here === '1'; state.active = null; state.open.clear(); renderRows(); renderStrip(); });
     $('rows').addEventListener('click', e => { const b = e.target.closest('.row'); if (b) selectRow(+b.dataset.k, { toggle: true, scroll: state.sheet === 'peek' && !isWide() }); });
     $('sheetBody').addEventListener('scroll', onRowsScroll, { passive: true });
+    $('rowsWrap').addEventListener('toggle', () => { if ($('rowsWrap').open && state.active != null && (isWide() || state.sheet === 'full')) requestAnimationFrame(() => { if (state.active != null) scrollToRow(state.active); }); }); // 区間表を開いたら、選んでいる区間の行へ送る（v3.0.7。選んでも折りたたみは開かない）
   }
   // ヘッダーのメニュー（v2 段階 3）：表示モード・現在位置から再取得（走行時間帯以外）・コース削除・このサイトについて
   const menu = $('menu'), menuBtn = $('menuBtn');

@@ -220,10 +220,7 @@
   .tick{font-size:10px;fill:var(--ink-2)}
   .tick.day{font-weight:700;fill:var(--ink)}
 
-  /* 区間表（v3）：左端に標高（相対風で塗る）、km・時刻・風・雨・気温。行を押すと詳細。注意報・仮眠・日付は行の間に入れる */
-  .rowsWrap{margin-top:14px}
-  .rowsHead{display:flex;align-items:baseline;gap:10px}
-  .rowsHead h2{margin:0;font-size:15px;color:var(--ink)}
+  /* 区間表（v3）：左端に標高（相対風で塗る）、km・時刻・風・雨・気温。行を押すと詳細。注意報・仮眠・日付は行の間に入れる。v3.0.7 から折りたたみ（.fold、最初は閉じる） */
   .thead,.row{display:grid;grid-template-columns:38px 44px minmax(0,1fr) 54px 36px;gap:0 8px;align-items:center}
   .thead{position:sticky;top:0;z-index:2;align-items:end;white-space:nowrap;padding:8px 0 4px;background:var(--card);border-bottom:1.5px solid var(--ink);font-size:11px;color:var(--ink-2);margin-top:4px}
   .thead span:first-child,.thead span:last-child{text-align:right}
@@ -361,7 +358,6 @@
   html.mapMode .sheet .panel{background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:4px 0 0;margin-top:10px}
   html.mapMode .sheet .panel h2,html.mapMode .sheet details.fold{padding-left:0;padding-right:0}
   html.mapMode .sheet .src{margin-top:24px}
-  html.mapMode .sheet .rowsWrap{border-top:1px solid var(--line);padding-top:10px}
   /* 現在地ボタン：シートの上に浮かせる */
   html.mapMode .fab:not(.hidden){display:grid;place-items:center;position:fixed;z-index:1050;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(var(--sheet-h,220px) + 12px);
     width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;box-shadow:0 4px 14px -6px rgba(0,0,0,.4);transition:bottom .28s cubic-bezier(.2,.8,.2,1),opacity .2s}
@@ -547,13 +543,13 @@
           <div class="help" id="helpGps" hidden>位置は端末内でコース上の距離に変換するためだけに使い、外部に送りません。<a href="about.html#location">詳しく</a></div>
         </section>
 
-        <!-- 区間表（v3）：10 km ごと（傾向モードは 50 km ごと）。行の位置を地図と連動させる -->
-        <section class="rowsWrap" id="rowsWrap" aria-labelledby="rowsTitle">
-          <div class="rowsHead"><h2 id="rowsTitle">区間表</h2><span class="sumLine" id="rowsSum"></span></div>
+        <!-- 区間表（v3）：10 km ごと（傾向モードは 50 km ごと）。行の位置を地図と連動させる。v3.0.7 から折りたたみで、最初は閉じる（開閉は保存しない） -->
+        <details class="panel fold" id="rowsWrap">
+          <summary>区間表 <span class="sumLine" id="rowsSum"></span></summary>
           <div class="rowsTabs hidden" id="rowsTabs" role="group" aria-label="表の始まり"><button type="button" data-here="0">スタートから</button><button type="button" data-here="1" id="tabHere">現在地から</button></div>
           <div class="thead" id="rowsThead" aria-hidden="true"><span>km</span><span>時刻</span><span>風</span><span>雨 mm</span><span>気温</span></div>
           <div class="rows" id="rows"></div>
-        </section>
+        </details>
         <details class="panel fold hidden" id="warnWrap">
           <summary>通過区域の注意報・警報 <span class="sumLine" id="warnSum"></span></summary>
           <div class="tableWrap">
@@ -582,7 +578,7 @@
       <footer class="src">
         <div>予報は参考情報です（<a href="about.html#disclaimer">免責事項</a>）。出典：気象庁 数値予報（<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> 経由）、注意報・アメダス：気象庁、地図：© OpenStreetMap</div>
         <div class="model" id="modelInfo"></div>
-        <div class="links"><a href="about.html">このサイトについて</a><span class="ver">Route-Weather.jp <b id="appVersion">v3.0.6</b></span></div>
+        <div class="links"><a href="about.html">このサイトについて</a><span class="ver">Route-Weather.jp <b id="appVersion">v3.0.7</b></span></div>
       </footer>
     </div>
   </section>
@@ -592,6 +588,6 @@
 // 表示モードを最初に適用（自動＝OS 設定に従う）
 try { let th = localStorage.getItem('rw:theme'); try { th = JSON.parse(th); } catch (e) { /* 旧形式（生文字列）はそのまま */ } if (th === 'dark' || th === 'light') document.documentElement.dataset.theme = th; } catch (e) { /* noop */ }
 </script>
-<script type="module" src="js/app.js?v=3.0.6"></script>
+<script type="module" src="js/app.js?v=3.0.7"></script>
 </body>
 </html>
