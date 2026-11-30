@@ -36,5 +36,9 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
+      # アップロード直後に deploy-pages が成果物の一覧を引くと「Found 0 artifact(s)」で失敗することがある（actions/deploy-pages#451。2026-11 下旬から多発）。
+      # 失敗したジョブの再実行は成果物が 2 つになって必ず失敗するので、配置の前に少し待って回避する。上流で直ったら外してよい
+      - name: 成果物が一覧に出るまで待つ
+        run: sleep 20
       - id: deployment
         uses: actions/deploy-pages@v4
